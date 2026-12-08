@@ -1,5 +1,13 @@
-"""Equipo de ventas de un concesionario."""
-from odoo import fields, models
+"""Equipo de ventas de un concesionario.
+
+Cambiar el líder, los miembros o el concesionario de un equipo cambia a qué concesionario pertenece un usuario
+(res.users._concesionarios()): se vacía la caché, porque Odoo guarda el dominio ya evaluado de las ir.rule y una
+regla puede usar esa pertenencia.
+"""
+from odoo import api, fields, models
+
+## Campos del equipo que cambian la pertenencia de sus usuarios.
+CAMPOS_PERTENENCIA = ('user_id', 'concesionario_id', 'active')
 
 
 class CrmTeam(models.Model):
@@ -20,3 +28,40 @@ class CrmTeam(models.Model):
         'unique(concesionario_id)',
         'Ese concesionario ya tiene su equipo de ventas.',
     )
+
+    def write(self, vals):
+        """Escribe; si cambia el líder, el concesionario o el estado del equipo, se recalculan las reglas.
+
+        @param vals Valores a escribir.
+        @return True.
+        """
+        res = super().write(vals)
+        if any(campo in vals for campo in CAMPOS_PERTENENCIA):
+            self.env.registry.clear_cache()
+        return res
+
+
+class CrmTeamMember(models.Model):
+    """Miembro de un equipo de ventas: sumarlo o sacarlo cambia a qué concesionario pertenece."""
+    _inherit = 'crm.team.member'
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        """@param vals_list Lista de diccionarios de valores.
+        @return Las membresías creadas."""
+        miembros = super().create(vals_list)
+        self.env.registry.clear_cache()
+        return miembros
+
+    def write(self, vals):
+        """@param vals Valores a escribir.
+        @return True."""
+        res = super().write(vals)
+        self.env.registry.clear_cache()
+        return res
+
+    def unlink(self):
+        """@return True."""
+        res = super().unlink()
+        self.env.registry.clear_cache()
+        return res

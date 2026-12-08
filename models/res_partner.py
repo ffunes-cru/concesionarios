@@ -12,6 +12,8 @@ Las reglas de acceso de cada módulo tienen que usar esa misma definición.
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 
+## Campos del contacto que cambian a qué concesionario pertenece un usuario.
+CAMPOS_PERTENENCIA = ('parent_id', 'is_company', 'es_concesionario')
 ## Campos que solo cambia el Administrador de Concesionarios.
 CAMPOS_ADMIN = ('es_concesionario', 'codigo_sap', 'concesionario_supervisor_id')
 
@@ -125,6 +127,10 @@ class ResPartner(models.Model):
             partner.sudo().concesionario_equipo_ids.filtered(lambda equipo: equipo.name == nombre).name = partner.name
         if vals.get('parent_id') or vals.get('es_concesionario'):
             (self | self.child_ids).user_ids._concesionario_sumar_al_equipo()
+        if any(campo in vals for campo in CAMPOS_PERTENENCIA):
+            # Las ir.rule comparan con la empresa del contacto del usuario y Odoo guarda el dominio ya evaluado:
+            # sin esto, un contacto que cambia de empresa seguiría viendo lo de la anterior
+            self.env.registry.clear_cache()
         return res
 
     def _concesionario_crear_equipo(self):

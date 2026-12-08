@@ -29,6 +29,10 @@ ajustes de Ventas). Un usuario portal pertenece solo por contacto.
 
 Las reglas de acceso de cada módulo tienen que usar esta misma definición.
 
+Odoo guarda en caché el dominio ya evaluado de las reglas de acceso. Por eso el módulo vacía la caché cuando
+cambia la empresa de un contacto, o el líder, los miembros o el concesionario de un equipo: quien cambia de
+concesionario deja de ver lo del anterior en el acto.
+
 ## Equipos internos
 
 Un equipo de ventas sin concesionario es un equipo interno: este módulo no lo toca.
