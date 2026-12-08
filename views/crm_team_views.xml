@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="crm_team_view_form_concesionario" model="ir.ui.view">
+        <field name="name">crm.team.form.concesionario</field>
+        <field name="model">crm.team</field>
+        <field name="inherit_id" ref="sales_team.crm_team_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='user_id']" position="after">
+                <field name="concesionario_id" options="{'no_create': True}"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

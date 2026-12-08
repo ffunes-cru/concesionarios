@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!-- Ficha de la empresa: datos del concesionario -->
+    <record id="view_partner_form_concesionario" model="ir.ui.view">
+        <field name="name">res.partner.form.concesionario</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='sale']" position="before">
+                <group string="Concesionario" name="concesionario" invisible="not is_company or parent_id"
+                       groups="concesionarios.group_concesionarios_admin">
+                    <field name="es_concesionario"/>
+                    <field name="codigo_sap"/>
+                    <field name="concesionario_supervisor_id" invisible="not es_concesionario"
+                           widget="many2one_avatar_user"/>
+                    <field name="concesionario_equipo_id" invisible="not es_concesionario"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_partner_list_concesionario" model="ir.ui.view">
+        <field name="name">res.partner.list.concesionario</field>
+        <field name="model">res.partner</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <list string="Concesionarios">
+                <field name="name"/>
+                <field name="codigo_sap" optional="show"/>
+                <field name="city" optional="show"/>
+                <field name="state_id" optional="show"/>
+                <field name="concesionario_supervisor_id" widget="many2one_avatar_user" optional="show"/>
+                <field name="concesionario_equipo_id" optional="show"/>
+                <field name="email" optional="hide"/>
+                <field name="phone" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_partner_search_concesionario" model="ir.ui.view">
+        <field name="name">res.partner.search.concesionario</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_res_partner_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='type_company']" position="after">
+                <filter string="Concesionarios" name="concesionarios" domain="[('es_concesionario', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Lista de concesionarios: cada módulo le pone su menú -->
+    <record id="action_concesionarios" model="ir.actions.act_window">
+        <field name="name">Concesionarios</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_partner_list_concesionario"/>
+        <field name="domain">[('es_concesionario', '=', True)]</field>
+        <field name="context">{'default_es_concesionario': True, 'default_is_company': True}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Cargue el primer concesionario</p>
+            <p>Un concesionario es una empresa. Al crearlo se arma su equipo de ventas.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_concesionarios"
+              name="Concesionarios"
+              parent="base.menu_users"
+              action="action_concesionarios"
+              groups="concesionarios.group_concesionarios_admin"
+              sequence="30"/>
+</odoo>
