@@ -33,6 +33,20 @@ Odoo guarda en caché el dominio ya evaluado de las reglas de acceso. Por eso el
 cambia la empresa de un contacto, o el líder, los miembros o el concesionario de un equipo: quien cambia de
 concesionario deja de ver lo del anterior en el acto.
 
+## Pantallas sin lo que no se usa
+
+Odoo trae campos, botones y menús que por ahora no se usan. El módulo los deja solo para el *Administrador de
+Concesionarios*; no se borra nada.
+
+- **Ficha del contacto**: sin *Reuniones*, *Puesto de trabajo*, *Sitio web*, *Idioma*, *Propiedades*, *ID de la
+  empresa*, *Referencia*, *Industria*, *GLN* ni *Método de entrega*.
+- **Menús**: sin *Calendario*, *Tableros*, *Sitio web*, *Aplicaciones* ni los *Canales* y la *Configuración* de
+  Conversaciones.
+
+Cada módulo suma lo suyo: las vistas, extendiendo `_concesionarios_solo_admin()` del modelo con las expresiones
+XPath de lo que reserva; los menús, extendiendo `ir.ui.menu._concesionarios_menus_solo_admin()`. Lo que no existe
+(un campo o un menú de un módulo que no está instalado) se ignora. Para volver a mostrar algo, se saca de la lista.
+
 ## Equipos internos
 
 Un equipo de ventas sin concesionario es un equipo interno: este módulo no lo toca.
