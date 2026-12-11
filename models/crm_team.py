@@ -30,19 +30,27 @@ class CrmTeam(models.Model):
     )
 
     def write(self, vals):
-        """Escribe; si cambia el líder, el concesionario o el estado del equipo, se recalculan las reglas.
+        """Escribe; si cambia el líder, el concesionario o el estado del equipo, se recalculan las reglas y el
+        contacto del líder pasa a ser contacto del concesionario (res.users._concesionario_colgar_de_la_empresa()).
 
         @param vals Valores a escribir.
         @return True.
         """
+        antes = {equipo: (equipo.user_id | equipo.member_ids, equipo.concesionario_id) for equipo in self} \
+            if any(campo in vals for campo in CAMPOS_PERTENENCIA) else {}
         res = super().write(vals)
         if any(campo in vals for campo in CAMPOS_PERTENENCIA):
             self.env.registry.clear_cache()
+            for usuarios, concesionario in antes.values():
+                usuarios._concesionario_descolgar_de(concesionario)  # el líder anterior, o el equipo archivado
+        if vals.get('user_id') or vals.get('concesionario_id'):
+            (self.user_id | self.member_ids)._concesionario_colgar_de_la_empresa()
         return res
 
 
 class CrmTeamMember(models.Model):
-    """Miembro de un equipo de ventas: sumarlo o sacarlo cambia a qué concesionario pertenece."""
+    """Miembro de un equipo de ventas: sumarlo o sacarlo cambia a qué concesionario pertenece. Al sumarlo, su
+    contacto pasa a ser contacto del concesionario (res.users._concesionario_colgar_de_la_empresa())."""
     _inherit = 'crm.team.member'
 
     @api.model_create_multi
@@ -51,17 +59,27 @@ class CrmTeamMember(models.Model):
         @return Las membresías creadas."""
         miembros = super().create(vals_list)
         self.env.registry.clear_cache()
+        miembros.user_id._concesionario_colgar_de_la_empresa()
         return miembros
 
     def write(self, vals):
         """@param vals Valores a escribir.
         @return True."""
+        antes = [(m.user_id, m.crm_team_id.concesionario_id) for m in self.sudo()]
         res = super().write(vals)
         self.env.registry.clear_cache()
+        if any(campo in vals for campo in ('user_id', 'crm_team_id', 'active')):
+            for usuario, concesionario in antes:
+                usuario._concesionario_descolgar_de(concesionario)
+        if vals.get('user_id') or vals.get('crm_team_id') or vals.get('active'):
+            self.filtered('active').user_id._concesionario_colgar_de_la_empresa()
         return res
 
     def unlink(self):
         """@return True."""
+        antes = [(m.user_id, m.crm_team_id.concesionario_id) for m in self.sudo()]
         res = super().unlink()
         self.env.registry.clear_cache()
+        for usuario, concesionario in antes:
+            usuario._concesionario_descolgar_de(concesionario)
         return res

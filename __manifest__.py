@@ -1,7 +1,7 @@
 {
     'name': 'Concesionarios',
     'summary': 'El concesionario es la empresa: marca, código SAP, supervisor de zona y su equipo de ventas',
-    'version': '19.0.1.1.1',
+    'version': '19.0.1.2.0',
     'category': 'Sales',
     'license': 'LGPL-3',
     'author': 'Franco Funes',
