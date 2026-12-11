@@ -64,10 +64,11 @@ class TestConcesionarios(TransactionCase):
             'crm_team_id': self.conce_b.concesionario_equipo_id.id, 'user_id': vendedor.id})
         self.assertEqual(vendedor._concesionarios(), self.conce_a | self.conce_b)
 
-        # El líder del equipo pertenece aunque su contacto no cuelgue de la empresa
+        # El líder del equipo pertenece aunque su contacto no cuelgue de la empresa, y su contacto pasa a colgar
         lider = self._usuario('lider_b')
         self.conce_b.concesionario_equipo_id.user_id = lider
         self.assertEqual(lider._concesionarios(), self.conce_b)
+        self.assertEqual(lider.partner_id.parent_id, self.conce_b)
 
         # Portal: solo por contacto, y no se suma a ningún equipo
         portal = self._usuario('portal_a', self.conce_a, grupos='base.group_portal')
@@ -77,6 +78,54 @@ class TestConcesionarios(TransactionCase):
         # Nadie más
         self.assertFalse(self._usuario('interno')._concesionarios())
         self.assertFalse(self._usuario('de_cliente', self.cliente)._concesionarios())
+
+    def test_los_vendedores_son_contactos_del_concesionario(self):
+        """Quien se suma al equipo de un concesionario aparece entre los contactos de la empresa."""
+        vendedor = self._usuario('vendedor_equipo')
+        self.env['crm.team.member'].create({'crm_team_id': self.conce_a.concesionario_equipo_id.id,
+                                            'user_id': vendedor.id})
+        self.assertEqual(vendedor.partner_id.parent_id, self.conce_a)
+        self.assertIn(vendedor.partner_id, self.conce_a.child_ids)
+        # Un contacto que ya es de otra empresa no se mueve
+        de_crucianelli = self._usuario('de_crucianelli', self.cliente)
+        self.env['crm.team.member'].create({'crm_team_id': self.conce_a.concesionario_equipo_id.id,
+                                            'user_id': de_crucianelli.id})
+        self.assertEqual(de_crucianelli.partner_id.parent_id, self.cliente)
+        # De dos concesionarios: no se elige uno
+        self.env['ir.config_parameter'].sudo().set_param('sales_team.membership_multi', True)
+        doble = self._usuario('doble')
+        self.conce_a.concesionario_equipo_id.user_id = doble
+        self.env['crm.team.member'].create({'crm_team_id': self.conce_b.concesionario_equipo_id.id, 'user_id': doble.id})
+        self.assertEqual(doble.partner_id.parent_id, self.conce_a)  # ya colgaba de A al hacerlo líder
+        otro = self._usuario('doble_sin_empresa')
+        self.env['crm.team.member'].create([
+            {'crm_team_id': self.conce_a.concesionario_equipo_id.id, 'user_id': otro.id},
+            {'crm_team_id': self.conce_b.concesionario_equipo_id.id, 'user_id': otro.id}])
+        self.assertFalse(otro.partner_id.parent_id)
+        # Al salir del equipo deja de ser contacto (si no, seguiría perteneciendo por contacto)
+        self.conce_a.concesionario_equipo_id.crm_team_member_ids.filtered(lambda m: m.user_id == vendedor).unlink()
+        self.assertFalse(vendedor.partner_id.parent_id)
+        self.assertFalse(vendedor._concesionarios())
+        self.assertEqual(de_crucianelli.partner_id.parent_id, self.cliente)  # no era del concesionario
+        # Lo mismo al archivar la membresía o al dejar de ser líder
+        archivado = self._usuario('archivado')
+        miembro = self.env['crm.team.member'].create({'crm_team_id': self.conce_b.concesionario_equipo_id.id,
+                                                      'user_id': archivado.id})
+        self.assertEqual(archivado.partner_id.parent_id, self.conce_b)
+        miembro.active = False
+        self.assertFalse(archivado.partner_id.parent_id)
+        nuevo_lider = self._usuario('nuevo_lider')
+        self.conce_a.concesionario_equipo_id.user_id = nuevo_lider
+        self.assertEqual(nuevo_lider.partner_id.parent_id, self.conce_a)
+        self.assertEqual(doble.partner_id.parent_id, self.conce_b, 'dejó de ser líder de A: queda en B, su otro equipo')
+
+        # Los que ya estaban (migración 19.0.1.2.0)
+        viejo = self._usuario('viejo')
+        self.env['crm.team.member'].create(
+            {'crm_team_id': self.conce_b.concesionario_equipo_id.id, 'user_id': viejo.id})
+        viejo.partner_id.parent_id = False
+        self.assertEqual(self.env['res.users'].search([('share', '=', False)])._concesionario_colgar_de_la_empresa(), viejo)
+        self.assertEqual(viejo.partner_id.parent_id, self.conce_b)
 
     def test_solo_el_administrador_marca_concesionarios(self):
         comun = self._usuario('comun', grupos='base.group_user,base.group_partner_manager')

@@ -36,6 +36,48 @@ class ResUsers(models.Model):
             if not Member.search_count([('user_id', '=', user.id)], limit=1):
                 Member.create({'crm_team_id': equipo.id, 'user_id': user.id})
 
+    def _concesionario_colgar_de_la_empresa(self):
+        """El contacto de un usuario interno que pertenece a un concesionario por su equipo pasa a ser contacto de la
+        empresa: los vendedores y el líder aparecen entre los contactos del concesionario.
+
+        Es la otra mitad de _concesionario_sumar_al_equipo(): pertenecer al equipo y a la empresa es lo mismo. No
+        toca un contacto que ya cuelga de una empresa (por ejemplo, la de Crucianelli), ni el de un usuario de dos
+        concesionarios (no se elige uno), ni a los usuarios portal.
+
+        @return Los usuarios cuyo contacto se colgó.
+        """
+        colgados = self.browse()
+        for user in self.sudo().filtered(lambda u: not u.share and u.active):
+            contacto = user.partner_id
+            if contacto.parent_id or contacto.is_company:
+                continue
+            concesionarios = user._concesionarios()
+            if len(concesionarios) == 1:
+                contacto.parent_id = concesionarios
+                colgados |= user
+        return colgados
+
+    def _concesionario_descolgar_de(self, concesionarios):
+        """Al salir del equipo de un concesionario, el contacto deja de colgar de su empresa: si no, el usuario
+        seguiría perteneciendo por contacto y conservaría el acceso (la otra mitad de
+        _concesionario_colgar_de_la_empresa()). Solo si ya no es líder ni miembro activo de otro equipo de esa
+        empresa. Si sigue en el equipo de un solo concesionario, pasa a colgar de ese.
+
+        @param concesionarios res.partner (empresas) de los equipos que dejó.
+        """
+        Team = self.env['crm.team'].sudo()
+        descolgados = self.browse()
+        for user in self.sudo().filtered(lambda u: not u.share):
+            contacto = user.partner_id
+            if contacto.parent_id not in concesionarios:
+                continue
+            sigue = Team.search_count([('concesionario_id', '=', contacto.parent_id.id),
+                                       '|', ('user_id', '=', user.id), ('member_ids', 'in', user.id)])
+            if not sigue:
+                contacto.parent_id = False
+                descolgados |= user
+        descolgados._concesionario_colgar_de_la_empresa()
+
     @api.model_create_multi
     def create(self, vals_list):
         """Crea usuarios; el interno cuyo contacto cuelga de un concesionario se suma a su equipo.
