@@ -11,6 +11,8 @@ les pone el grupo *Administrador de Concesionarios*, así el resto no los ve y u
 
 Ocultar algo solo ordena la pantalla: qué puede leer o escribir cada usuario lo deciden los permisos y las reglas.
 """
+from lxml import etree
+
 from odoo import api, models
 
 ## Grupo que sigue viendo todo.
@@ -60,6 +62,8 @@ class Base(models.AbstractModel):
     def _get_view(self, view_id=None, view_type='form', **options):
         """Arma la vista y le pone el grupo de administradores a lo que el modelo reserva para ellos.
 
+        Lo que ya tenía grupos los conserva: hace falta ser administrador y además lo que pedía Odoo.
+
         Se hace acá, antes de que Odoo filtre la vista por los grupos del usuario: el resultado es el mismo
         para todos y se guarda en caché una sola vez.
 
@@ -71,7 +75,15 @@ class Base(models.AbstractModel):
         arch, view = super()._get_view(view_id, view_type, **options)
         for expr in self._concesionarios_solo_admin().get(view_type, ()):
             for node in arch.xpath(expr):
-                node.set('groups', GRUPO_ADMIN)
+                if node.get('groups'):
+                    # Ya tiene sus grupos (p. ej. Dirección de factura, solo con *Direcciones de clientes*): pisarlos
+                    # se los mostraba a un administrador aunque Odoo no. Se envuelve en un <t>, así hacen falta los
+                    # dos; Odoo saca el <t> al armar la vista y la estructura queda igual.
+                    envoltorio = etree.Element('t', groups=GRUPO_ADMIN)
+                    node.addprevious(envoltorio)
+                    envoltorio.append(node)
+                else:
+                    node.set('groups', GRUPO_ADMIN)
         return arch, view
 
 
