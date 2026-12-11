@@ -40,6 +40,29 @@ class TestInterfaz(TransactionCase):
         self.env.registry.clear_cache('templates')
         self.assertTrue(self._ficha(self.comun).xpath("//field[@name='name']"))
 
+    def test_respeta_los_grupos_que_ya_tenia(self):
+        """Lo que Odoo ya mostraba solo con un grupo sigue pidiéndolo: al administrador no se le muestra de más.
+
+        Pasó con Dirección de factura y de entrega en la cotización, que Odoo muestra solo con *Direcciones de
+        clientes*. Acá, la compañía del contacto, que Odoo muestra solo con varias compañías."""
+        Partner = self.env.registry['res.partner']
+        original = Partner._concesionarios_solo_admin
+
+        def con_uno_que_tiene_grupos(self):
+            elementos = original(self)
+            elementos['form'] = [*elementos['form'], "//field[@name='company_id']"]
+            return elementos
+        def visible(arch):
+            return [n for n in arch.xpath("//field[@name='company_id']") if n.get('invisible') not in ('True', '1')]
+        self.assertFalse(visible(self._ficha(self.admin)), 'sin varias compañías')
+        self.patch(Partner, '_concesionarios_solo_admin', con_uno_que_tiene_grupos)
+        self.env.registry.clear_cache('templates')
+        admin, comun = self._ficha(self.admin), self._ficha(self.comun)
+        self.assertFalse(visible(admin), 'el administrador lo ve sin el grupo de Odoo')
+        self.assertFalse(visible(comun))
+        self.assertFalse(admin.xpath('//t[@groups]'), 'el envoltorio no queda en la vista')
+        self.assertTrue(admin.xpath("//field[@name='name']"))
+
     def test_menus_reservados(self):
         Menu = self.env['ir.ui.menu']
         aplicaciones = self.env.ref('base.menu_management')
